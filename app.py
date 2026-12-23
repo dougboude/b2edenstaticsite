@@ -48,11 +48,7 @@ def enqueue(db, to, subject, body, reply=INBOX):
                (uuid.uuid4(), json.dumps(payload)))
 
 
-def signup(db, name, email):
-    row = db.execute("SELECT status,confirm_token,unsubscribe_token FROM community WHERE email=%s FOR UPDATE",
-                     (email,)).fetchone()
-    if row and row[0] == "confirmed":
-        return
+def signup(db, name, email, row):
     token = row[1] if row and row[0] == "pending" else secrets.token_urlsafe(32)
     leave = row[2] if row and row[0] == "pending" else secrets.token_urlsafe(32)
     db.execute("""INSERT INTO community(email,name,status,confirm_token,unsubscribe_token)
@@ -86,13 +82,19 @@ def submit(kind):
         ident = uuid.UUID(field("submissionId"))
     except ValueError:
         abort(400)
-    result = "Thank you. Doug and Jen received your inquiry." if kind == "coaching" else "Thank you. If confirmation is needed, check your inbox."
+    result = "Thank you. Doug and Jen received your inquiry."
     with connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (email,))
         old = db.execute("SELECT kind,name,email,message FROM submissions WHERE id=%s", (ident,)).fetchone()
+        if old and old != (kind,name,email,message):
+            return jsonify(message="Please refresh the page and try again."), 409
+        if kind == "community":
+            member = db.execute("SELECT status,confirm_token,unsubscribe_token FROM community WHERE email=%s FOR UPDATE",
+                                (email,)).fetchone()
+            if member and member[0] == "confirmed":
+                return jsonify(message="You’re already a confirmed member of our community.")
+            result = "Check your email to confirm your Back to Eden community membership."
         if old:
-            if old != (kind,name,email,message):
-                return jsonify(message="Please refresh the page and try again."), 409
             return jsonify(message=result)
         count = db.execute("SELECT count(*) FROM submissions WHERE email=%s AND created_at > now()-interval '1 hour'", (email,)).fetchone()[0]
         if count >= 3:
@@ -100,7 +102,7 @@ def submit(kind):
         db.execute("INSERT INTO submissions(id,kind,name,email,message) VALUES (%s,%s,%s,%s,%s)",
                    (ident,kind,name,email,message))
         if kind == "community":
-            signup(db,name,email)
+            signup(db,name,email,member)
         else:
             enqueue(db,INBOX,"New Back to Eden coaching inquiry",f"From {name} ({email})\n\n{message}",email)
             enqueue(db,email,"We received your coaching inquiry",
