@@ -205,6 +205,17 @@ input, textarea { width: 100%; min-height: 44px; margin-top: 0.25rem; border: 1p
 .form-note, .form-status { font-size: 0.9rem; }
 .form-note { margin: 0.7rem 0; }
 .form-status:not(:empty) { margin-top: 0.65rem; }
+.community .form-status:not(:empty) {
+  margin: 1rem 0;
+  padding: 0.85rem 1rem;
+  border-left: 5px solid var(--forest);
+  border-radius: 4px;
+  background: var(--sage);
+  color: var(--forest);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
 .inquiry-message { margin-top: 0.75rem; }
 textarea { display: block; resize: vertical; }
 .subpage { min-height: 65vh; background: var(--cream); }
