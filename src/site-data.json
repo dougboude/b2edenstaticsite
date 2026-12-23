@@ -1,0 +1,53 @@
+{
+  "business": {
+    "street": "113 South Main Street",
+    "city_region": "Nevada, Missouri",
+    "hours": "Tue–Fri 8 AM–6 PM · Sat 10 AM–4 PM",
+    "phone": "(417) 448-0044",
+    "email": "info@b2edenwellness.com",
+    "directions_endpoint": "https://www.google.com/maps/dir/"
+  },
+  "coaching": {
+    "intro": "We’re Doug and Jen, both certified health coaches through {school}. We work with you one on one, here in Nevada, Missouri, or by video.",
+    "school": "Trinity School of Natural Health",
+    "school_url": "https://www.trinityschool.org/"
+  },
+  "featured": [
+    {
+      "id": "epigenetic-activators",
+      "name": "Epigenetic Activators",
+      "url": "epigenetic-activators.html",
+      "image": "epigenetic-display.webp",
+      "summary": "Explore what influences how cells use their genes."
+    },
+    {
+      "id": "fire-cider",
+      "name": "Fire Cider",
+      "url": "fire-cider.html",
+      "image": "fire-cider.webp",
+      "summary": "See the vinegar infusion we make here in the shop."
+    },
+    {
+      "id": "herbal-tea-blends",
+      "name": "Our Herbal Tea Blends",
+      "url": "herbal-tea-blends.html",
+      "image": "herbal-tea-blends.webp",
+      "summary": "Find the loose-leaf blends we develop and mix ourselves."
+    },
+    {
+      "id": "colloidal-silver",
+      "name": "Colloidal Silver",
+      "url": "colloidal-silver.html",
+      "image": "colloidal-silver.webp",
+      "summary": "Find the bottles on our Natural Remedies shelves."
+    },
+    {
+      "id": "fermented-foods-drinks",
+      "name": "Fermented Foods & Drinks",
+      "url": "fermented-foods-drinks.html",
+      "image": "shop-cooler.jpg",
+      "summary": "Our cooler holds Elderberry Syrup and Botanical Throat and Chest Syrup alongside kombucha and water kefir."
+    }
+  ]
+}
+

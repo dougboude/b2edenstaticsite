@@ -1,0 +1,181 @@
+"""Serve Back to Eden's public site and record opt-in and inquiry submissions."""
+import json
+import logging
+import os
+import re
+import secrets
+import threading
+import time
+import uuid
+from urllib.request import Request, urlopen
+
+import psycopg
+from flask import Flask, abort, jsonify, request, send_from_directory
+from waitress import serve
+
+app = Flask(__name__, static_folder=None)
+app.config["MAX_CONTENT_LENGTH"] = 12000
+SCHEMA = "b2e_outreach"
+INBOX = "info@b2edenwellness.com"
+
+
+def connect():
+    return psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=6,
+                           options="-c search_path=b2e_outreach")
+
+
+def initialize():
+    with connect() as db:
+        db.execute("CREATE SCHEMA IF NOT EXISTS b2e_outreach")
+        db.execute("""CREATE TABLE IF NOT EXISTS submissions (
+            id uuid PRIMARY KEY, kind text NOT NULL, name text NOT NULL, email text NOT NULL,
+            message text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())""")
+        db.execute("CREATE INDEX IF NOT EXISTS submissions_email_time ON submissions(email,created_at)")
+        db.execute("""CREATE TABLE IF NOT EXISTS community (
+            email text PRIMARY KEY, name text NOT NULL, status text NOT NULL,
+            consent_at timestamptz NOT NULL DEFAULT now(), confirmed_at timestamptz,
+            confirm_token text UNIQUE, unsubscribe_token text UNIQUE NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS mail_queue (
+            id uuid PRIMARY KEY, payload jsonb NOT NULL, attempts int NOT NULL DEFAULT 0,
+            queued_at timestamptz NOT NULL DEFAULT now(), next_at timestamptz DEFAULT now(),
+            sent_at timestamptz)""")
+
+
+def enqueue(db, to, subject, body, reply=INBOX):
+    payload = dict(to=[to], subject=subject, text=body, reply_to=reply)
+    payload["from"] = os.environ["EMAIL_FROM"]
+    db.execute("INSERT INTO mail_queue(id,payload) VALUES (%s,%s::jsonb)",
+               (uuid.uuid4(), json.dumps(payload)))
+
+
+def signup(db, name, email):
+    row = db.execute("SELECT status,confirm_token,unsubscribe_token FROM community WHERE email=%s FOR UPDATE",
+                     (email,)).fetchone()
+    if row and row[0] == "confirmed":
+        return
+    token = row[1] if row and row[0] == "pending" else secrets.token_urlsafe(32)
+    leave = row[2] if row and row[0] == "pending" else secrets.token_urlsafe(32)
+    db.execute("""INSERT INTO community(email,name,status,confirm_token,unsubscribe_token)
+                  VALUES (%s,%s,'pending',%s,%s) ON CONFLICT(email) DO UPDATE SET
+                  name=excluded.name,status='pending',consent_at=now(),confirmed_at=NULL,
+                  confirm_token=excluded.confirm_token,unsubscribe_token=excluded.unsubscribe_token""",
+               (email, name, token, leave))
+    base = os.environ["SITE_URL"].rstrip("/")
+    enqueue(db, email, "Confirm your Back to Eden community signup",
+            f"Hi {name},\n\nConfirm your email to hear from Doug and Jen about shop news and educational pieces:\n"
+            f"{base}/membership/confirm#{token}\n\nIf you didn't sign up, you can ignore this email.\n"
+            f"Unsubscribe: {base}/membership/unsubscribe#{leave}")
+
+
+@app.post("/api/<kind>")
+def submit(kind):
+    if kind not in {"community", "coaching"}:
+        abort(404)
+    data = request.get_json()
+    if not isinstance(data, dict):
+        abort(400)
+    def field(key):
+        value = data.get(key)
+        return value.strip() if isinstance(value, str) else ""
+    name, email, message = field("name"), field("email").lower(), field("message") if kind == "coaching" else ""
+    if (not 1 <= len(name) <= 100 or not name.isprintable() or len(email) > 254
+            or not re.fullmatch(r"[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+", email)
+            or "\x00" in email + message or (kind == "coaching" and not 1 <= len(message) <= 1000)):
+        return jsonify(message="Please check your name, email and form details."), 400
+    try:
+        ident = uuid.UUID(field("submissionId"))
+    except ValueError:
+        abort(400)
+    result = "Thank you. Doug and Jen received your inquiry." if kind == "coaching" else "Thank you. If confirmation is needed, check your inbox."
+    with connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (email,))
+        old = db.execute("SELECT kind,name,email,message FROM submissions WHERE id=%s", (ident,)).fetchone()
+        if old:
+            if old != (kind,name,email,message):
+                return jsonify(message="Please refresh the page and try again."), 409
+            return jsonify(message=result)
+        count = db.execute("SELECT count(*) FROM submissions WHERE email=%s AND created_at > now()-interval '1 hour'", (email,)).fetchone()[0]
+        if count >= 3:
+            return jsonify(message="Please wait an hour before submitting again."), 429
+        db.execute("INSERT INTO submissions(id,kind,name,email,message) VALUES (%s,%s,%s,%s,%s)",
+                   (ident,kind,name,email,message))
+        if kind == "community":
+            signup(db,name,email)
+        else:
+            enqueue(db,INBOX,"New Back to Eden coaching inquiry",f"From {name} ({email})\n\n{message}",email)
+            enqueue(db,email,"We received your coaching inquiry",
+                    f"Hi {name},\n\nThank you for reaching out to Back to Eden. Doug and Jen received your message. You can reply to this email to follow up.")
+    return jsonify(message=result), 201
+
+
+@app.route("/membership/<action>", methods=["GET","POST"])
+def membership(action):
+    if action not in {"confirm","unsubscribe"}:
+        abort(404)
+    if request.method == "GET":
+        return send_from_directory("site","membership.html")
+    token = request.form.get("token","")
+    if not re.fullmatch(r"[\w-]{43}", token):
+        return "This link is invalid.", 400
+    with connect() as db:
+        if action == "confirm":
+            changed = db.execute("UPDATE community SET status='confirmed',confirmed_at=now(),confirm_token=NULL WHERE confirm_token=%s AND status='pending'", (token,))
+        else:
+            changed = db.execute("UPDATE community SET status='unsubscribed',confirm_token=NULL WHERE unsubscribe_token=%s", (token,))
+        if not changed.rowcount:
+            return "This link has expired or was already used."
+    return "Your email is confirmed. Welcome to the Back to Eden community!" if action == "confirm" else "You have unsubscribed from community emails."
+
+
+def deliver_one():
+    with connect() as db:
+        row = db.execute("""SELECT id,payload,attempts FROM mail_queue WHERE sent_at IS NULL AND next_at<=now()
+                            ORDER BY next_at LIMIT 1 FOR UPDATE SKIP LOCKED""").fetchone()
+        if not row:
+            return False
+        ident,payload,attempts = row
+        headers = {"Authorization":"Bearer "+os.environ["RESEND_API_KEY"], "Content-Type":"application/json",
+                   "User-Agent":"BackToEdenWebsite/1", "Idempotency-Key":str(ident)}
+        try:
+            with urlopen(Request("https://api.resend.com/emails",data=json.dumps(payload).encode(),headers=headers),timeout=10) as response:
+                if not json.load(response).get("id"):
+                    raise ValueError("Missing provider receipt")
+        except Exception:
+            logging.warning("Delivery deferred for message %s (attempt %d)",ident,attempts+1)
+            delay = min(3600, 30 * 2**min(attempts,7)) if attempts < 14 else None
+            db.execute("UPDATE mail_queue SET attempts=attempts+1,next_at=now() + %s * interval '1 second' WHERE id=%s",(delay, ident))
+        else:
+            db.execute("UPDATE mail_queue SET attempts=attempts+1,sent_at=now(),payload='{}' WHERE id=%s",(ident,))
+    return True
+
+
+def worker():
+    while True:
+        try:
+            if deliver_one():
+                continue
+        except psycopg.Error:
+            logging.warning("Mail worker could not access the database")
+        time.sleep(5)
+
+
+@app.get("/healthz")
+def health():
+    with connect() as db:
+        db.execute("SELECT 1 FROM submissions LIMIT 0")
+    return "ok"
+
+
+@app.get("/")
+@app.get("/<path:path>")
+def website(path="index.html"):
+    return send_from_directory("site",path)
+
+
+if __name__ == "__main__":
+    for key in ("SITE_URL","DATABASE_URL","EMAIL_FROM","RESEND_API_KEY"):
+        if not os.environ.get(key):
+            raise RuntimeError("Missing setting: " + key)
+    initialize()
+    threading.Thread(target=worker,daemon=True).start()
+    serve(app,host="0.0.0.0",port=int(os.getenv("PORT","8080")))

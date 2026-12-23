@@ -1,0 +1,36 @@
+<!-- Title: Health Coaching | Back to Eden -->
+  <main id="main">
+    <section class="section subpage">
+      <div class="shell coaching-page">
+        <div>
+          <h1>Health Coaching</h1>
+          <p>{{coaching_intro_linked}}</p>
+          <p><a class="button" href="#inquiry">Ask about coaching</a></p>
+          <p>Bring a question or a change you’d like to work on. We’ll help you think through where to start and explain the reasoning behind the options we discuss. You decide what to try, in what order, and at what pace.</p>
+          <h2>How it works</h2>
+          <ol class="coaching-steps">
+            <li><strong>Tell us what brought you here.</strong> After we connect, you complete a questionnaire about your concerns and daily routines.</li>
+            <li><strong>We prepare a written plan.</strong> We review your answers, clarify details, and use the <a href="our-approach.html">eight pillars</a> to organize practical options around your goals.</li>
+            <li><strong>We walk through the plan together.</strong> Meet with us in the shop or by video to ask questions and decide what feels doable.</li>
+          </ol>
+          <h2>Coaching fees</h2>
+          <p><strong>$100 initial package</strong> · Questionnaire review, written wellness plan, and a meeting in the shop or by video.</p>
+          <p><strong>$50 per hour</strong> · Optional follow-up coaching.</p>
+        </div>
+        <div class="coaching-inquiry" id="inquiry">
+          <h2>Ask about coaching</h2>
+          <p>Tell us a little about what brought you here. We’ll save the detailed intake for later.</p>
+          <form data-site-form method="post" action="/api/coaching" aria-describedby="inquiry-note">
+            <div class="fields">
+              <label>Your name<input name="name" type="text" autocomplete="name" maxlength="100" required></label>
+              <label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+            </div>
+            <label class="inquiry-message">What brought you to coaching?<textarea name="message" rows="4" maxlength="1000" required></textarea></label>
+            <p id="inquiry-note" class="form-note">Please leave out medical history. We’ll reply by email.</p>
+            <button class="button" type="submit" disabled>Send inquiry</button>
+            <p class="form-status" role="status"></p>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>

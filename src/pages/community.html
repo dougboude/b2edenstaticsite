@@ -1,0 +1,20 @@
+<!-- Title: Join our community | Back to Eden -->
+  <main id="main">
+    <section class="section subpage" aria-labelledby="community-title">
+      <div class="shell">
+        <div class="community page-copy">
+          <h1 id="community-title">Join our community</h1>
+          <p>Get new educational pieces and shop updates from Doug and Jen.</p>
+          <form data-site-form method="post" action="/api/community" aria-describedby="signup-note">
+            <div class="fields">
+              <label>First name<input name="name" type="text" autocomplete="given-name" maxlength="100" required></label>
+              <label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+            </div>
+            <p id="signup-note" class="form-note">By joining, you agree to receive education and shop updates by email. Confirm your address by email. You can unsubscribe at any time.</p>
+            <button class="button" type="submit" disabled>Join our community</button>
+            <p role="status" class="form-status"></p>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
