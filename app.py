@@ -119,7 +119,16 @@ def membership(action):
         return "This link is invalid.", 400
     with connect() as db:
         if action == "confirm":
-            changed = db.execute("UPDATE community SET status='confirmed',confirmed_at=now(),confirm_token=NULL WHERE confirm_token=%s AND status='pending'", (token,))
+            changed = db.execute("""UPDATE community
+                                    SET status='confirmed',confirmed_at=now(),confirm_token=NULL
+                                    WHERE confirm_token=%s AND status='pending'
+                                    RETURNING name,email""", (token,))
+            member = changed.fetchone()
+            if member:
+                name, email = member
+                enqueue(db, INBOX, "New Back to Eden community member",
+                        f"{name} ({email}) confirmed their email and joined the Back to Eden community.",
+                        reply=email)
         else:
             changed = db.execute("UPDATE community SET status='unsubscribed',confirm_token=NULL WHERE unsubscribe_token=%s", (token,))
         if not changed.rowcount:
