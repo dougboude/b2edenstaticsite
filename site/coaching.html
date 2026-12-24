@@ -74,7 +74,11 @@
             <div class="fields">
               <label>Your name<input name="name" type="text" autocomplete="name" maxlength="100" required></label>
               <label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
-              <label>Phone number (optional)<input name="phone" type="tel" autocomplete="tel" maxlength="40" pattern=" *(?:(?:(?:(?:\+?1[ \-]?)?(?:\([0-9]{3}\)|[0-9]{3})[ \-]?)?[0-9]{3}[ \-]?[0-9]{4}|\+(?=(?:[^0-9]*[0-9]){7,15} *$)[2-9][0-9]*(?:[ \-][0-9]+|[ \-]?\([0-9]+\)[0-9]*)*) *)?" placeholder="(417) 555-0123" title="Enter a phone number like (417) 555-0123. For international numbers, include + and the country code."></label>
+              <div>
+                <label for="coaching-phone">Phone number (optional)</label>
+                <input id="coaching-phone" name="phone" type="tel" autocomplete="tel" maxlength="40" pattern=" *(?:(?:(?:(?:\+?1[ \-]?)?(?:\([0-9]{3}\)|[0-9]{3})[ \-]?)?[0-9]{3}[ \-]?[0-9]{4}|\+(?=(?:[^0-9]*[0-9]){7,15} *$)[2-9][0-9]*(?:[ \-][0-9]+|[ \-]?\([0-9]+\)[0-9]*)*) *)?" aria-describedby="phone-hint" title="Enter a phone number like (417) 555-0123. For international numbers, include + and the country code.">
+                <small id="phone-hint">Example: (417) 555-0123. Outside the U.S. or Canada, include + and your country code.</small>
+              </div>
             </div>
             <label class="inquiry-message">What brought you to coaching?<textarea name="message" rows="4" maxlength="1000" required></textarea></label>
             <p id="inquiry-note" class="form-note">Please leave out medical history. We can email you or call if you share your number.</p>

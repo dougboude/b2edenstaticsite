@@ -72,6 +72,13 @@ window.addEventListener("scroll", () => {
 document.querySelectorAll("form[data-site-form]").forEach((form) => {
   const status = form.querySelector("[role=status]");
   const button = form.querySelector("button");
+  const phone = form.elements.namedItem("phone");
+  if (phone) {
+    phone.addEventListener("invalid", () => {
+      if (phone.validity.patternMismatch) phone.setCustomValidity(phone.title);
+    });
+    phone.addEventListener("input", () => phone.setCustomValidity(""));
+  }
   let submissionId;
   button.disabled = false;
   form.addEventListener("input", () => {
