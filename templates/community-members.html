@@ -1,0 +1,22 @@
+{% extends "dashboard.html" %}
+{% set heading = "Confirmed members" if view == "confirmed" else "New confirmations in period" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block body %}
+<a href="{{ url_for('admin.community', start=start, end=end) }}">Back to community</a>
+<h1>{{ heading }}</h1>
+{% if view == "new" %}<p>{{ start.strftime('%b %d, %Y') }} through {{ end.strftime('%b %d, %Y') }} · Central time</p>{% endif %}
+{% if rows %}
+<ul class="desk-list member-list">
+  {% for name, email, confirmed in rows %}
+  <li>
+    <div>{% if name %}<strong>{{ name }}</strong>{% endif %}<small>{{ email }}</small></div>
+    <small>{% if confirmed %}Confirmed {{ confirmed.strftime('%b %d, %Y · %I:%M %p') }} Central{% else %}Confirmation date unavailable{% endif %}</small>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p>{{ 'No confirmed members on this page.' if view == 'confirmed' else 'No confirmations on this page for the selected dates.' }}</p>{% endif %}
+<nav aria-label="Member list pages">
+  {% if page > 1 %}<a href="{{ url_for('admin.members', view=view, start=start, end=end, page=page-1) }}">Previous page</a>{% endif %}
+  {% if more %}<a href="{{ url_for('admin.members', view=view, start=start, end=end, page=page+1) }}">Next page</a>{% endif %}
+</nav>
+{% endblock %}

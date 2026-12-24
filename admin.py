@@ -17,6 +17,8 @@ ADMIN_COOKIE = "__Host-b2e-coach"
 LOGIN_COOKIE = "__Host-b2e-handoff"
 STAGES = ("New", "Follow-up", "Onboarding", "Active Client", "Closed")
 ZONE = "America/Chicago"
+CONFIRMATION_PERIOD = """d.confirmed_at >= (%s::date::timestamp AT TIME ZONE %s)
+                         AND d.confirmed_at < ((%s::date+1)::timestamp AT TIME ZONE %s)"""
 
 
 def digest(value):
@@ -124,7 +126,7 @@ def configure_dashboard(app, connect, send_confirmation):
     @bp.get("")
     @bp.get("/")
     def home():
-        page = max(1, min(1000000, request.args.get("page", 1, type=int)))
+        page = list_page()
         with connect() as db:
             rows = db.execute("""SELECT id,name,created_at AT TIME ZONE %s,stage FROM submissions
                 WHERE kind='coaching' ORDER BY created_at DESC,id DESC LIMIT 51 OFFSET %s""",
@@ -133,6 +135,8 @@ def configure_dashboard(app, connect, send_confirmation):
 
     @bp.route("/inquiries/<uuid:ident>", methods=["GET","POST"])
     def inquiry(ident):
+        page = list_page()
+        conflict = False
         with connect() as db:
             if request.method == "POST":
                 stage = request.form.get("stage")
@@ -140,22 +144,22 @@ def configure_dashboard(app, connect, send_confirmation):
                     abort(400)
                 changed = db.execute("""UPDATE submissions SET stage=%s WHERE id=%s AND kind='coaching'
                                         AND stage=%s""", (stage, ident, request.form.get("previous")))
-                if not changed.rowcount:
-                    return "This inquiry changed. Reload its page to review the current status.", 409
-                return redirect(url_for("admin.inquiry", ident=ident), code=303)
+                if changed.rowcount:
+                    return redirect(url_for("admin.home", page=page, saved=1), code=303)
+                conflict = True
             row = db.execute("""SELECT name,email,phone,message,created_at AT TIME ZONE %s,stage
                                 FROM submissions WHERE kind='coaching' AND id=%s""", (ZONE,ident)).fetchone()
             if not row:
                 abort(404)
-        return render_template("inquiry.html", row=row, stages=STAGES)
+        return render_template("inquiry.html", row=row, stages=STAGES, page=page,
+                               conflict=conflict), 409 if conflict else 200
 
     @bp.route("/community", methods=["GET","POST"])
     def community():
         with connect() as db:
             start, end = reporting_period(db)
-            totals = db.execute("""SELECT count(*) FILTER(WHERE status='confirmed'),count(*) FILTER(WHERE status='pending'),
-                (SELECT count(*) FROM confirmation_dates WHERE confirmed_at >= (%s::date::timestamp AT TIME ZONE %s)
-                AND confirmed_at < ((%s::date+1)::timestamp AT TIME ZONE %s)) FROM community""",
+            totals = db.execute(f"""SELECT count(*) FILTER(WHERE status='confirmed'),count(*) FILTER(WHERE status='pending'),
+                (SELECT count(*) FROM confirmation_dates d WHERE {CONFIRMATION_PERIOD}) FROM community""",
                                 (start,ZONE,end,ZONE)).fetchone()
             email = request.form.get("email","").strip().lower()[:254]
             notice = ""
@@ -176,6 +180,26 @@ def configure_dashboard(app, connect, send_confirmation):
         return render_template("community-admin.html", totals=totals, start=start, end=end, member=member,
                                email=email, notice=notice)
 
+    @bp.get("/community/members/<view>")
+    def members(view):
+        if view not in ("confirmed", "new"):
+            abort(404)
+        page = list_page()
+        offset = 50 * (page - 1)
+        with connect() as db:
+            start, end = reporting_period(db)
+            if view == "confirmed":
+                rows = db.execute("""SELECT name, email, confirmed_at AT TIME ZONE %s FROM community
+                    WHERE status='confirmed' ORDER BY confirmed_at DESC NULLS LAST, email
+                    LIMIT 51 OFFSET %s""", (ZONE, offset)).fetchall()
+            else:
+                rows = db.execute(f"""SELECT c.name, d.email, d.confirmed_at AT TIME ZONE %s
+                    FROM confirmation_dates d LEFT JOIN community c ON c.email=d.email
+                    WHERE {CONFIRMATION_PERIOD} ORDER BY d.confirmed_at DESC, d.email
+                    LIMIT 51 OFFSET %s""", (ZONE, start, ZONE, end, ZONE, offset)).fetchall()
+        return render_template("community-members.html", view=view, start=start, end=end,
+                               rows=rows[:50], page=page, more=len(rows)>50)
+
     @bp.get("/visitors")
     def visitors():
         with connect() as db:
@@ -183,6 +207,10 @@ def configure_dashboard(app, connect, send_confirmation):
             return visitor_report(db,start,end,ZONE)
 
     app.register_blueprint(bp)
+
+
+def list_page():
+    return max(1, min(1000000, request.args.get("page", 1, type=int)))
 
 
 def reporting_period(db):

@@ -1,1 +1,12 @@
 .desk-head{background:#203a2c;color:white;padding:1rem 0}.desk-head .shell,.desk-head nav,.desk-dates{display:flex;align-items:center;flex-wrap:wrap;gap:1.2rem}.desk-head .shell{justify-content:space-between}.desk-head a{color:white}.desk-main{padding-block:3rem;max-width:64rem}.desk-main h1{font-size:clamp(2.1rem,5vw,3.8rem)}.desk-main h2{margin-top:2rem}.desk-list{list-style:none;padding:0}.desk-list li{display:flex;justify-content:space-between;gap:1rem;align-items:center;padding:1rem 0;border-bottom:1px solid #ccd5ca}.desk-list small,.metrics strong,.desk-main label,.desk-main input,.desk-main select{display:block}.desk-main label,.desk-main dt{font-weight:600}.desk-main dd{margin:0 0 1rem;overflow-wrap:anywhere}.original{white-space:pre-wrap}.desk-main input,.desk-main select{max-width:100%;font:inherit;padding:.5rem;margin:.25rem 0 .7rem}.metrics{display:flex;flex-wrap:wrap;gap:1rem}.metrics>div,.stage{background:#edf2e9;color:#234634;padding:.6rem 1rem;border-radius:.4rem}.metrics strong{font-size:2rem}.desk-head button{padding:.4rem .7rem}.desk-main meter{width:min(12rem,32vw)}
+.metrics > a {
+  display: block;
+  padding: .6rem 1rem;
+  border-radius: .4rem;
+  background: #edf2e9;
+  color: #234634;
+  text-underline-offset: .18em;
+}
+.metrics > a:hover, .metrics > a:focus-visible { background: #dce9d5; }
+.desk-notice { padding: .75rem 1rem; border-left: .3rem solid #356143; background: #edf2e9; }
+.member-list li { flex-wrap: wrap; overflow-wrap: anywhere; }

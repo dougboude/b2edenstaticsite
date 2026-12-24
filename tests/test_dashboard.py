@@ -129,6 +129,9 @@ class DashboardTest(unittest.TestCase):
         for stage in STAGES:
             response = self.call("POST",f"/admin/inquiries/{ident}",data={"previous":prior,"stage":stage})
             self.assertEqual(response.status_code,303)
+            listing = self.call("GET", response.location)
+            self.assertIn(b"Coaching status saved.", listing.data)
+            self.assertIn(f'<span class="stage">{stage}</span>'.encode(), listing.data)
             prior = stage
         self.login("coach-b")
         self.assertIn(b"selected>Closed",self.call("GET",f"/admin/inquiries/{ident}").data)
@@ -155,9 +158,19 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(self.call("POST","/api/visit",json={**visit,"page":"/admin"}).status_code,400)
         self.call("POST","/membership/confirm",data={"token":before[1]})
         self.assertIn(b"No pending signup",self.call("POST","/admin/community",data=data).data)
+        summary = self.call("GET", "/admin/community").data
+        for view in ("confirmed", "new"):
+            path = f"/admin/community/members/{view}"
+            self.assertIn(path.encode(), summary)
+            self.assertIn(email.encode(), self.call("GET", path).data)
+            historical = self.call("GET", path + "?start=2000-01-01&end=2000-01-02")
+            self.assertEqual(email.encode() in historical.data, view == "confirmed")
+            self.assertEqual(self.client.application.test_client().get(path, base_url=ORIGIN).status_code, 302)
         visit.update(visit=str(uuid.uuid4()),event=str(uuid.uuid4()),page="/shop.html")
         self.call("POST","/api/visit",json=visit)
         self.call("POST","/membership/unsubscribe",data={"token":before[2]})
+        self.assertNotIn(email.encode(), self.call("GET", "/admin/community/members/confirmed").data)
+        self.assertIn(email.encode(), self.call("GET", "/admin/community/members/new").data)
         self.call("POST","/api/visit",json={**visit,"event":str(uuid.uuid4())})
         with storefront.connect() as db:
             self.assertEqual(db.execute("SELECT count(*),count(DISTINCT visitor),count(*) FILTER(WHERE member) FROM visit_pages").fetchone(),(3,1,1))
