@@ -15,6 +15,18 @@ ORIGIN = "https://www.b2edenwellness.com"
 HEADERS = {"Origin": ORIGIN}
 
 
+class StorefrontAddressTest(unittest.TestCase):
+    def test_public_pages_use_one_analytics_origin(self):
+        client = storefront.app.test_client()
+        for path in ("/", "/coaching.html?source=shop"):
+            with self.subTest(path=path):
+                response = client.get(path, base_url="https://b2edenwellness.com")
+                self.assertEqual(response.status_code, 308)
+                self.assertEqual(response.location, ORIGIN + path)
+                with client.get(path, base_url=ORIGIN) as page:
+                    self.assertEqual(page.status_code, 200)
+
+
 @unittest.skipUnless(os.getenv("DASHBOARD_TEST_DATABASE_URL"), "requires an empty local test database")
 class DashboardTest(unittest.TestCase):
     @classmethod

@@ -10,10 +10,10 @@ import uuid
 from urllib.request import Request, urlopen
 
 import psycopg
-from flask import Flask, abort, jsonify, make_response, request, send_from_directory
+from flask import Flask, abort, jsonify, make_response, redirect, request, send_from_directory
 from waitress import serve
 from admin import configure_dashboard, digest, initialize_dashboard, set_secret
-from visitors import collect_visit, initialize_visitors
+from visitors import PUBLIC, collect_visit, initialize_visitors
 
 app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = 12000
@@ -211,6 +211,11 @@ def health():
 @app.get("/")
 @app.get("/<path:path>")
 def website(path="index.html"):
+    if request.host == "b2edenwellness.com" and "/" + path in PUBLIC:
+        target = "https://www.b2edenwellness.com" + request.path
+        if request.query_string:
+            target += "?" + request.query_string.decode("latin-1")
+        return redirect(target, code=308)
     return send_from_directory("site",path)
 
 
