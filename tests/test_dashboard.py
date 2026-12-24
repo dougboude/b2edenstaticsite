@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 import psycopg
 
 import app as storefront
-from admin import LOGIN_COOKIE, STAGES
+from admin import ADMIN_COOKIE, LOGIN_COOKIE, STAGES, digest
 
 ORIGIN = "https://www.b2edenwellness.com"
 HEADERS = {"Origin": ORIGIN}
@@ -108,6 +108,28 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(self.login("coach-b")[1].status_code, 403)
         self.assertEqual(self.login("coach-a")[1].status_code, 303)
         self.assertEqual(self.call("GET", "/admin").status_code, 200)
+
+    def test_sign_out_from_an_open_dashboard_tab(self):
+        host = urlsplit(ORIGIN).hostname
+        for expired in (False, True):
+            with self.subTest(expired=expired):
+                self.login()
+                token = self.client.get_cookie(ADMIN_COOKIE, domain=host).value
+                if expired:
+                    with storefront.connect() as db:
+                        db.execute("UPDATE coach_sessions SET expires_at=now() WHERE token=%s", (digest(token),))
+                result = self.client.post("/admin/logout", base_url=ORIGIN, headers={"Sec-Fetch-Site":"same-origin"})
+                self.assertEqual((result.status_code, result.location), (303, "/"))
+                self.assertIsNone(self.client.get_cookie(ADMIN_COOKIE, domain=host))
+                with storefront.connect() as db:
+                    active = db.execute("SELECT expires_at>now() FROM coach_sessions WHERE token=%s",
+                                        (digest(token),)).fetchone()[0]
+                    self.assertFalse(active)
+                self.assertEqual(self.call("GET", "/admin").status_code, 302)
+        self.assertEqual(self.call("POST", "/admin/logout").location, "/")
+        self.assertEqual(self.client.post("/admin/logout", base_url=ORIGIN).status_code, 403)
+        self.assertEqual(self.client.post("/admin/logout", base_url=ORIGIN,
+                         headers={"Origin":"null", "Sec-Fetch-Site":"cross-site"}).status_code, 403)
 
     def test_coaching(self):
         self.login()

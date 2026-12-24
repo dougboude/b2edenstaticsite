@@ -55,8 +55,18 @@ def configure_dashboard(app, connect, send_confirmation):
 
     @bp.before_request
     def protect():
-        if request.method == "POST" and request.headers.get("Origin") != os.environ["SITE_URL"].rstrip("/"):
-            abort(403)
+        if request.method == "POST":
+            site = os.environ["SITE_URL"].rstrip("/")
+            origin = request.headers.get("Origin")
+            if request.endpoint == "admin.logout":
+                # Some browsers omit Origin on a form POST but still identify a same-origin navigation.
+                same_origin_form = (origin in (None, "null") and request.host == urlsplit(site).netloc
+                                    and request.headers.get("Sec-Fetch-Site") == "same-origin")
+                if origin != site and not same_origin_form:
+                    abort(403)
+                return None  # An expired session can still finish signing out.
+            if origin != site:
+                abort(403)
         if request.endpoint in {"admin.start", "admin.callback"}:
             return None
         token = request.cookies.get(ADMIN_COOKIE, "")
@@ -116,11 +126,14 @@ def configure_dashboard(app, connect, send_confirmation):
 
     @bp.post("/logout")
     def logout():
-        with connect() as db:
-            db.execute("UPDATE coach_sessions SET expires_at=now() WHERE token=%s",
-                       (digest(request.cookies[ADMIN_COOKIE]),))
+        token = request.cookies.get(ADMIN_COOKIE, "")
+        if re.fullmatch(r"[\w-]{43}", token):
+            with connect() as db:
+                db.execute("UPDATE coach_sessions SET expires_at=now() WHERE token=%s AND expires_at>now()",
+                           (digest(token),))
         response = redirect("/", code=303)
         set_secret(response, ADMIN_COOKIE, "", 0)
+        set_secret(response, LOGIN_COOKIE, "", 0)
         return response
 
     @bp.get("")
