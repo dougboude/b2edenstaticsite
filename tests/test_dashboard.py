@@ -27,6 +27,31 @@ class StorefrontAddressTest(unittest.TestCase):
                     self.assertEqual(page.status_code, 200)
 
 
+class CoachingPhoneTest(unittest.TestCase):
+    def test_optional_phone_formats(self):
+        inquiry = dict(name="Test", email="inquiry@example.test", message="Please contact me.",
+                       submissionId=str(uuid.uuid4()))
+        client = storefront.app.test_client()
+        with patch("app.connect") as connect, patch("app.enqueue"):
+            db = connect.return_value.__enter__.return_value
+            for phone in (None, "", "555 0123", "4175550123", "(417) 555-0123", "1-417-555-0123",
+                          " +1 (417) 555-0123 ", "+44 (20) 7946 0958"):
+                with self.subTest(phone=phone), patch.dict(os.environ, SITE_URL=ORIGIN):
+                    db.execute.return_value.fetchone.side_effect = [None, (0,)]
+                    data = inquiry if phone is None else dict(inquiry, phone=phone)
+                    response = client.post("/api/coaching", json=data, base_url=ORIGIN)
+                    self.assertEqual(response.status_code, 201)
+                    self.assertEqual(db.execute.call_args.args[1][-1], (phone or "").strip())
+            connect.reset_mock()
+            for phone in ("abc", "123", "417-55-0123", "(417 555-0123", "417) 555-0123",
+                          "417--555-0123", "417-555-ABCD", "+4412345678901234", 4175550123):
+                with self.subTest(phone=phone):
+                    response = client.post("/api/coaching", json=dict(inquiry, phone=phone), base_url=ORIGIN)
+                    self.assertEqual(response.status_code, 400)
+                    self.assertIn("(417) 555-0123", response.json["message"])
+            connect.assert_not_called()
+
+
 @unittest.skipUnless(os.getenv("DASHBOARD_TEST_DATABASE_URL"), "requires an empty local test database")
 class DashboardTest(unittest.TestCase):
     @classmethod

@@ -4,6 +4,7 @@ import re
 from html import escape
 from pathlib import Path
 from urllib.parse import urlencode
+from phone import PHONE_HINT, PHONE_PATTERN
 
 ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT / "src"
@@ -42,7 +43,8 @@ def build():
     school_link = f'<a {EXTERNAL_LINK} href="{escape(coaching["school_url"])}">{school}</a>'
     intro = escape(coaching["intro"])
     shared = {**business, "external_link": EXTERNAL_LINK, "coaching_intro": intro.format(school=school),
-              "coaching_intro_linked": intro.format(school=school_link)}
+              "coaching_intro_linked": intro.format(school=school_link),
+              "phone_pattern": escape(PHONE_PATTERN), "phone_hint": escape(PHONE_HINT)}
 
     featured = {product["id"]: product for product in data["featured"]}
     cards = []
