@@ -19,6 +19,7 @@
   <meta name="twitter:image" content="https://www.b2edenwellness.com/assets/back-to-eden-share.png">
   <link rel="stylesheet" href="styles.css?v=8">
   <script src="preview.js?v=7" defer></script>
+  <script src="/visits.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -73,9 +74,10 @@
             <div class="fields">
               <label>Your name<input name="name" type="text" autocomplete="name" maxlength="100" required></label>
               <label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+              <label>Phone number (optional)<input name="phone" type="tel" autocomplete="tel" maxlength="40"></label>
             </div>
             <label class="inquiry-message">What brought you to coaching?<textarea name="message" rows="4" maxlength="1000" required></textarea></label>
-            <p id="inquiry-note" class="form-note">Please leave out medical history. We’ll reply by email.</p>
+            <p id="inquiry-note" class="form-note">Please leave out medical history. We can email you or call if you share your number.</p>
             <button class="button" type="submit" disabled>Send inquiry</button>
             <p class="form-status" role="status"></p>
           </form>

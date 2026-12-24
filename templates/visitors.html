@@ -1,0 +1,10 @@
+{% extends "dashboard.html" %}{% block title %}Visitor stats{% endblock %}{% block body %}
+<h1>Visitor stats</h1>{% include "dates.html" %}
+<div class="metrics"><div><strong>{{totals[0]}}</strong>Estimated unique browsers</div><div><strong>{{totals[1]}}</strong>Visits</div></div>
+{% for title,items in charts.items() %}<section><h2>{{title}}</h2>{% if items %}<ul>{% for name,count in items %}<li>{{name}} <meter min="0" max="{{items[0][1]}}" value="{{count}}" aria-label="{{name}}"></meter> {{count}} visits</li>{% endfor %}</ul>{% else %}<p>No visits in this period.</p>{% endif %}</section>{% endfor %}
+{% for name,visits,pages,paths in groups %}<section><h2>{{name}}</h2><p>{{visits}} visits</p>{% if pages %}
+<table><caption>Popular pages and average active time</caption><thead><tr><th>Page</th><th>Views</th><th>Seconds per view</th></tr></thead>
+<tbody>{% for page,count,seconds in pages %}<tr><td>{{page}}</td><td>{{count}}</td><td>{{seconds}}</td></tr>{% endfor %}</tbody></table>
+<h3>Site paths</h3><ol>{% for path,count in paths %}<li>{{path}} · {{count}} visits</li>{% endfor %}</ol>{% endif %}</section>{% endfor %}
+<p>Active time pauses in hidden tabs and after two minutes without activity. Unknown visitors include members using a different browser.</p>
+{% endblock %}
