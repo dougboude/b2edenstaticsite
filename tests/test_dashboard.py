@@ -66,6 +66,12 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(self.call("POST","/admin/logout").status_code,303)
         self.assertEqual(self.call("GET","/admin").status_code,302)
 
+    @patch.dict(os.environ, STOREFRONT_COACH_IDS="coach-a")
+    def test_one_approved_coach(self):
+        self.assertEqual(self.login("coach-b")[1].status_code, 403)
+        self.assertEqual(self.login("coach-a")[1].status_code, 303)
+        self.assertEqual(self.call("GET", "/admin").status_code, 200)
+
     def test_coaching(self):
         self.login()
         detail = self.call("GET",f"/admin/inquiries/{self.old}")

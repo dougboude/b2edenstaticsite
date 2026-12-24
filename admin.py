@@ -25,7 +25,7 @@ def digest(value):
 
 def coach_ids():
     ids = {item.strip() for item in os.getenv("STOREFRONT_COACH_IDS", "").split(",") if item.strip()}
-    return ids if len(ids) == 2 else set()
+    return ids if len(ids) <= 2 else set()
 
 
 def initialize_dashboard(db):
