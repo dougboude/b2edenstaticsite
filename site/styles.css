@@ -136,6 +136,11 @@ h3 { font-size: 2rem; letter-spacing: -0.025em; }
   border-radius: 4px;
 }
 .welcome-portrait { position: relative; width: min(100%, 22rem); }
+.welcome-portrait img {
+  aspect-ratio: 6 / 5;
+  object-fit: cover;
+  object-position: center 68%;
+}
 .welcome-portrait figcaption {
   position: absolute;
   right: 0.75rem;
