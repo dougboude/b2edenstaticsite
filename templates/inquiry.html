@@ -1,0 +1,6 @@
+{% extends "dashboard.html" %}{% block title %}Inquiry details{% endblock %}{% block body %}
+<a href="/admin">All inquiries</a><h1>{{ row[0] }}</h1><p>{{ row[4].strftime('%B %d, %Y at %I:%M %p') }} Central</p>
+<dl><dt>Email</dt><dd>{{ row[1] }}</dd><dt>Phone</dt><dd>{{ row[2] or 'Not provided' }}</dd><dt>Original inquiry</dt><dd class="original">{{ row[3] }}</dd></dl>
+<form method="post"><input type="hidden" name="previous" value="{{row[5]}}"><label>Coaching status
+<select name="stage">{% for stage in stages %}<option {% if stage == row[5] %}selected{% endif %}>{{stage}}</option>{% endfor %}</select></label>
+<button class="button">Save status</button></form>{% endblock %}

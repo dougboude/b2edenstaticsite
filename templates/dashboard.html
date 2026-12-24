@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Coach dashboard{% endblock %} | Back to Eden</title>
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/dashboard.css"></head><body>
+<header class="desk-head"><div class="shell"><strong>Back to Eden · Coach dashboard</strong>
+<nav aria-label="Dashboard"><a href="/admin">Coaching</a><a href="/admin/community">Community</a><a href="/admin/visitors">Visitor stats</a>
+<form action="/admin/logout" method="post"><button>Sign out</button></form></nav></div></header>
+<main class="shell desk-main">{% block body %}{% endblock %}</main></body></html>

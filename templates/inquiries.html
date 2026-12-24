@@ -1,0 +1,7 @@
+{% extends "dashboard.html" %}{% block title %}Coaching inquiries{% endblock %}{% block body %}
+<h1>Coaching inquiries</h1>
+{% if rows %}<ul class="desk-list">{% for id,name,submitted,stage in rows %}<li>
+<div><a href="{{ url_for('admin.inquiry', ident=id) }}">{{ name }}</a><small>{{ submitted.strftime('%b %d, %Y · %I:%M %p') }} Central</small></div>
+<span class="stage">{{ stage }}</span></li>{% endfor %}</ul>{% else %}<p>No inquiries on this page.</p>{% endif %}
+<nav>{% if page > 1 %}<a href="?page={{page-1}}">Newer inquiries</a>{% endif %} {% if more %}<a href="?page={{page+1}}">Older inquiries</a>{% endif %}</nav>
+{% endblock %}

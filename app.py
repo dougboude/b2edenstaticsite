@@ -10,8 +10,10 @@ import uuid
 from urllib.request import Request, urlopen
 
 import psycopg
-from flask import Flask, abort, jsonify, request, send_from_directory
+from flask import Flask, abort, jsonify, make_response, request, send_from_directory
 from waitress import serve
+from admin import configure_dashboard, digest, initialize_dashboard, set_secret
+from visitors import collect_visit, initialize_visitors
 
 app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = 12000
@@ -39,6 +41,8 @@ def initialize():
             id uuid PRIMARY KEY, payload jsonb NOT NULL, attempts int NOT NULL DEFAULT 0,
             queued_at timestamptz NOT NULL DEFAULT now(), next_at timestamptz DEFAULT now(),
             sent_at timestamptz)""")
+        initialize_dashboard(db)
+        initialize_visitors(db)
 
 
 def enqueue(db, to, subject, body, reply=INBOX):
@@ -56,6 +60,10 @@ def signup(db, name, email, row):
                   name=excluded.name,status='pending',consent_at=now(),confirmed_at=NULL,
                   confirm_token=excluded.confirm_token,unsubscribe_token=excluded.unsubscribe_token""",
                (email, name, token, leave))
+    confirmation_email(db, name, email, token, leave)
+
+
+def confirmation_email(db, name, email, token, leave):
     base = os.environ["SITE_URL"].rstrip("/")
     enqueue(db, email, "Confirm your Back to Eden community signup",
             f"Hi {name},\n\nConfirm your email to hear from Doug and Jen about shop news and educational pieces:\n"
@@ -74,6 +82,9 @@ def submit(kind):
         value = data.get(key)
         return value.strip() if isinstance(value, str) else ""
     name, email, message = field("name"), field("email").lower(), field("message") if kind == "coaching" else ""
+    phone = field("phone") if kind == "coaching" else ""
+    if len(phone) > 40 or (phone and not phone.isprintable()):
+        return jsonify(message="Please check your phone number."), 400
     if (not 1 <= len(name) <= 100 or not name.isprintable() or len(email) > 254
             or not re.fullmatch(r"[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+", email)
             or "\x00" in email + message or (kind == "coaching" and not 1 <= len(message) <= 1000)):
@@ -85,8 +96,8 @@ def submit(kind):
     result = "Thank you. Doug and Jen received your inquiry."
     with connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (email,))
-        old = db.execute("SELECT kind,name,email,message FROM submissions WHERE id=%s", (ident,)).fetchone()
-        if old and old != (kind,name,email,message):
+        old = db.execute("SELECT kind,name,email,message,phone FROM submissions WHERE id=%s", (ident,)).fetchone()
+        if old and old != (kind,name,email,message,phone):
             return jsonify(message="Please refresh the page and try again."), 409
         if kind == "community":
             member = db.execute("SELECT status,confirm_token,unsubscribe_token FROM community WHERE email=%s FOR UPDATE",
@@ -99,12 +110,13 @@ def submit(kind):
         count = db.execute("SELECT count(*) FROM submissions WHERE email=%s AND created_at > now()-interval '1 hour'", (email,)).fetchone()[0]
         if count >= 3:
             return jsonify(message="Please wait an hour before submitting again."), 429
-        db.execute("INSERT INTO submissions(id,kind,name,email,message) VALUES (%s,%s,%s,%s,%s)",
-                   (ident,kind,name,email,message))
+        db.execute("INSERT INTO submissions(id,kind,name,email,message,phone) VALUES (%s,%s,%s,%s,%s,%s)",
+                   (ident,kind,name,email,message,phone))
         if kind == "community":
             signup(db,name,email,member)
         else:
-            enqueue(db,INBOX,"New Back to Eden coaching inquiry",f"From {name} ({email})\n\n{message}",email)
+            enqueue(db,INBOX,"New Back to Eden coaching inquiry",
+                    f"An inquiry is ready for review in your private dashboard.\n{os.environ['SITE_URL'].rstrip('/')}/admin")
             enqueue(db,email,"We received your coaching inquiry",
                     f"Hi {name},\n\nThank you for reaching out to Back to Eden. Doug and Jen received your message. You can reply to this email to follow up.")
     return jsonify(message=result), 201
@@ -119,6 +131,7 @@ def membership(action):
     token = request.form.get("token","")
     if not re.fullmatch(r"[\w-]{43}", token):
         return "This link is invalid.", 400
+    recognition = None
     with connect() as db:
         if action == "confirm":
             changed = db.execute("""UPDATE community
@@ -128,14 +141,32 @@ def membership(action):
             member = changed.fetchone()
             if member:
                 name, email = member
+                recognition = secrets.token_urlsafe(32)
+                db.execute("INSERT INTO member_browsers(token,email) VALUES (%s,%s)",(digest(recognition),email))
+                db.execute("INSERT INTO confirmation_dates SELECT email,confirmed_at FROM community WHERE email=%s",(email,))
                 enqueue(db, INBOX, "New Back to Eden community member",
                         f"{name} ({email}) confirmed their email and joined the Back to Eden community.",
                         reply=email)
         else:
-            changed = db.execute("UPDATE community SET status='unsubscribed',confirm_token=NULL WHERE unsubscribe_token=%s", (token,))
+            changed = db.execute("""UPDATE community SET status='unsubscribed',confirm_token=NULL
+                                    WHERE unsubscribe_token=%s RETURNING email""", (token,))
+            removed = changed.fetchone()
+            if removed:
+                db.execute("DELETE FROM member_browsers WHERE email=%s",removed)
         if not changed.rowcount:
             return "This link has expired or was already used."
-    return "Your email is confirmed. Welcome to the Back to Eden community!" if action == "confirm" else "You have unsubscribed from community emails."
+    response = make_response("Your email is confirmed. Welcome to the Back to Eden community!" if recognition
+                             else "You have unsubscribed from community emails.")
+    if recognition:
+        set_secret(response, "__Host-b2e-member", recognition, 365*86400)
+    elif action == "unsubscribe":
+        set_secret(response, "__Host-b2e-member", "", 0)
+    return response
+
+
+@app.post("/api/visit")
+def measure():
+    return collect_visit(connect,digest,os.environ["SITE_URL"].rstrip("/"))
 
 
 def deliver_one():
@@ -181,6 +212,9 @@ def health():
 @app.get("/<path:path>")
 def website(path="index.html"):
     return send_from_directory("site",path)
+
+
+configure_dashboard(app, connect, confirmation_email)
 
 
 if __name__ == "__main__":

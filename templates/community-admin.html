@@ -1,0 +1,7 @@
+{% extends "dashboard.html" %}{% block title %}Community{% endblock %}{% block body %}
+<h1>Community</h1>{% include "dates.html" %}
+<div class="metrics"><div><strong>{{ totals[0] }}</strong>Confirmed now</div><div><strong>{{ totals[1] }}</strong><a href="#pending">Pending confirmations</a></div>
+<div><strong>{{ totals[2] }}</strong>New confirmations in period</div></div>
+<h2 id="pending">Pending confirmations</h2><form method="post"><label>Find a signup by email<input type="email" name="email" required value="{{email}}"></label><button class="button">Find signup</button></form>
+{% if member %}<p>{{ member[0] }} · {{ member[1] }}</p><form method="post"><input type="hidden" name="email" value="{{member[1]}}"><button class="button" name="action" value="resend">Resend confirmation email</button></form>{% endif %}
+{% if notice %}<p role="status">{{notice}}</p>{% endif %}{% endblock %}
