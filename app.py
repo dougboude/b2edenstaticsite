@@ -14,6 +14,7 @@ from flask import Flask, abort, jsonify, make_response, redirect, request, send_
 from waitress import serve
 from admin import configure_dashboard, digest, initialize_dashboard, set_secret
 from visitors import PUBLIC, collect_visit, initialize_visitors
+from phone import PHONE_HINT, PHONE_PATTERN
 
 app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = 12000
@@ -82,9 +83,10 @@ def submit(kind):
         value = data.get(key)
         return value.strip() if isinstance(value, str) else ""
     name, email, message = field("name"), field("email").lower(), field("message") if kind == "coaching" else ""
-    phone = field("phone") if kind == "coaching" else ""
-    if len(phone) > 40 or (phone and not phone.isprintable()):
-        return jsonify(message="Please check your phone number."), 400
+    phone = data.get("phone", "") if kind == "coaching" else ""
+    if not isinstance(phone, str) or len(phone) > 40 or not re.fullmatch(PHONE_PATTERN, phone):
+        return jsonify(message=PHONE_HINT), 400
+    phone = phone.strip()
     if (not 1 <= len(name) <= 100 or not name.isprintable() or len(email) > 254
             or not re.fullmatch(r"[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+", email)
             or "\x00" in email + message or (kind == "coaching" and not 1 <= len(message) <= 1000)):
